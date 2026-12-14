@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crypto Portfolio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE  work: a trader's terminal, calm and exact, one glance tells the story
+   IDEA   an exchange's portfolio screen: value up top, every coin a row, gains green, losses red
+   PICTURE large value-vs-invested line chart, with allocation ring beside it
+   COLOUR night ground, coin brand colours for the ring, green/red only for P&L, exchange colours for badges
+   TYPE   Space Grotesk numbers and titles + Inter text
+   LAYOUT laptop: chart 2/3 + ring 1/3, KPI strip, holdings, P&L + exchanges, ledger. phone: one column */
+:root{color-scheme:dark;--bg:#0a0d12;--p1:#11161e;--p2:#171d27;--p3:#1e2632;--line:#232c39;--ink:#eaf0f7;--mut:#8b96a8;--dim:#5d6878;--up:#2fd480;--down:#ff5a6e;--bn:#f0b90b;--kc:#23af91;--acc:#7aa2ff;--warn:#ffb547}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+.num,.big,h1,h2,.kv b{font-family:"Space Grotesk",Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.wrap{max-width:1280px;margin:0 auto;padding:0 max(16px,3vw)}
+.up{color:var(--up)}.down{color:var(--down)}.mut{color:var(--mut)}
+/* top bar */
+.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-block:12px}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand h1{font-size:20px;margin:0;letter-spacing:-.02em}
+.seg{display:inline-flex;background:var(--p1);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:7px 12px;border-radius:9px;cursor:pointer;color:var(--mut);font-weight:600;font-size:14px;min-height:36px;display:inline-flex;align-items:center;gap:6px}
+.seg button[aria-pressed=true]{background:var(--p3);color:var(--ink)}
+.seg button:hover{color:var(--ink)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);white-space:nowrap}
+.status .dot{background:var(--dim)}.status.live .dot{background:var(--up);box-shadow:0 0 0 4px color-mix(in srgb,var(--up) 20%,transparent)}.status.off .dot{background:var(--warn)}
+.status.load .dot{animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.3}}
+.btn{border:1px solid var(--line);background:var(--p2);border-radius:11px;padding:9px 14px;cursor:pointer;font-weight:600;min-height:40px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.btn:hover{background:var(--p3)}
+.btn.pri{background:var(--ink);color:#0a0d12;border-color:var(--ink)}
+.btn.pri:hover{background:#fff}
+.btn.ghost{background:none}
+.btn.sm{min-height:32px;padding:5px 10px;font-size:13px;border-radius:9px}
+.icon{width:36px;height:36px;padding:0;justify-content:center}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* cards */
+main{padding-block:22px 60px;display:grid;gap:16px}
+.card{background:var(--p1);border:1px solid var(--line);border-radius:18px;padding:20px}
+.card h2{font-size:18px;margin:0;letter-spacing:-.01em}
+.card .sub{color:var(--mut);font-size:13px;margin:2px 0 0}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.hero{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px}
+.lbl{color:var(--mut);font-size:13px;font-weight:500}
+.big{font-size:clamp(40px,6vw,62px);font-weight:700;letter-spacing:-.03em;line-height:1.02;margin:4px 0 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-weight:600;font-size:14px;background:var(--p2);white-space:nowrap}
+.chip.up{background:color-mix(in srgb,var(--up) 14%,transparent)}.chip.down{background:color-mix(in srgb,var(--down) 14%,transparent)}
+.finding{margin:12px 0 0;color:var(--mut);font-size:15px;max-width:62ch}
+.finding b{color:var(--ink);font-weight:600}
+.fig{position:relative;height:300px;margin-top:14px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.ax{fill:var(--dim);font-size:12px;font-family:Inter,sans-serif}
+.tip{position:absolute;pointer-events:none;background:var(--p3);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;white-space:nowrap;display:none;z-index:2;box-shadow:0 8px 24px #0006}
+.tip b{font-family:"Space Grotesk";font-size:15px}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--mut);margin-top:8px;flex-wrap:wrap}
+.legend i{display:inline-block;width:18px;height:0;border-top:2px solid;vertical-align:middle;margin-right:6px}
+/* donut */
+.ring{display:grid;place-items:center;margin:4px 0 12px}
+.ring svg{width:min(210px,70%);height:auto}
+.alloc{display:grid;gap:6px}
+.arow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center;font-size:14px;padding:4px 6px;border-radius:8px;cursor:pointer}
+.arow:hover{background:var(--p2)}
+.arow .bar{height:6px;background:var(--p3);border-radius:4px;overflow:hidden}
+.arow .bar i{display:block;height:100%;border-radius:4px}
+.arow .pc{color:var(--mut);width:3.6em;text-align:right;font-variant-numeric:tabular-nums}
+.arow .v{text-align:right;font-variant-numeric:tabular-nums;width:5.5em}
+/* kpis */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+.kpi{padding:16px 18px}
+.kpi .big2{font:700 26px/1.15 "Space Grotesk",sans-serif;letter-spacing:-.02em;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .note{font-size:13px;color:var(--mut);margin-top:2px}
+/* table */
+.scroll{overflow-x:auto;margin:0 -20px;padding:0 20px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-weight:500;color:var(--mut);text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:13px}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+th.s{cursor:pointer;user-select:none}th.s:hover{color:var(--ink)}
+th.on{color:var(--ink)}
+td{padding:11px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tbody tr:last-child td{border-bottom:0}
+.hold tbody tr{cursor:pointer}
+.hold tbody tr:hover td,.led tbody tr:hover td{background:var(--p2)}
+.asset{display:flex;align-items:center;gap:10px;text-align:left}
+.asset .nm{font-weight:600;line-height:1.2}
+.asset small{display:block;color:var(--mut);font-size:12px;font-weight:400}
+.cimg{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;font:700 12px "Space Grotesk";color:#0a0d12;overflow:hidden}
+.cimg img{width:100%;height:100%;display:block}
+.pf{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;white-space:nowrap}
+.pf.Binance{color:var(--bn);background:color-mix(in srgb,var(--bn) 13%,transparent)}
+.pf.KuCoin{color:var(--kc);background:color-mix(in srgb,var(--kc) 15%,transparent)}
+.two{display:block}.two small{display:block;font-size:12px;color:var(--mut)}
+.two small.up{color:var(--up)}.two small.down{color:var(--down)}
+.spark{width:96px;height:30px;display:block;margin-left:auto}
+.closed td{opacity:.5}
+.tag{font-size:11px;padding:1px 6px;border-radius:5px;background:var(--p3);color:var(--mut);margin-left:6px;font-weight:600}
+/* pnl bars */
+.grid2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px}
+.pnl{display:grid;gap:4px}
+.prow{display:grid;grid-template-columns:4.6em minmax(0,1fr) 7.2em;gap:10px;align-items:center;font-size:14px;padding:3px 0}
+.prow .sym{font-weight:600}
+.ptrack{position:relative;height:22px}
+.ptrack:before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid var(--line)}
+.ptrack i{position:absolute;top:3px;height:16px;border-radius:4px}
+.prow .pv{text-align:right;font-variant-numeric:tabular-nums}
+.prow .pv small{display:block;font-size:12px;color:var(--mut)}
+/* platforms */
+.plat{border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:10px;background:var(--p2)}
+.plat+.plat{margin-top:12px}
+.plat .ph{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.plat .ph b{font:700 22px "Space Grotesk";letter-spacing:-.02em}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kv div{font-size:12px;color:var(--mut)}
+.kv b{display:block;font-size:15px;color:var(--ink);font-weight:600}
+.share{height:6px;border-radius:4px;background:var(--p3);overflow:hidden}
+.share i{display:block;height:100%}
+/* ledger */
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.filters input,.filters select,.fld input,.fld select,.fld textarea{background:var(--p2);border:1px solid var(--line);border-radius:10px;padding:8px 11px;min-height:40px;font-size:16px}
+.filters input{flex:1 1 180px}
+.side{font-weight:700;font-size:12px;padding:2px 8px;border-radius:6px}
+.side.buy{color:var(--up);background:color-mix(in srgb,var(--up) 13%,transparent)}
+.side.sell{color:var(--down);background:color-mix(in srgb,var(--down) 13%,transparent)}
+.acts{display:inline-flex;gap:4px}
+.acts button{border:0;background:none;color:var(--mut);cursor:pointer;padding:6px 8px;border-radius:8px;min-height:32px}
+.acts button:hover{background:var(--p3);color:var(--ink)}
+.ltot{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-top:12px}
+.ltot b{color:var(--ink);font-variant-numeric:tabular-nums}
+.empty{padding:28px;text-align:center;color:var(--mut)}
+/* dialogs */
+dialog{border:1px solid var(--line);background:var(--p1);color:var(--ink);border-radius:20px;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
+dialog::backdrop{background:#000a;backdrop-filter:blur(3px)}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:18px 20px 0}
+.dh h2{margin:0;font:700 22px "Space Grotesk";letter-spacing:-.02em}
+.db{padding:16px 20px 20px;display:grid;gap:14px}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fld{display:grid;gap:5px}
+.fld label{font-size:13px;color:var(--mut);font-weight:500}
+.fld input,.fld select,.fld textarea{width:100%}
+.big-seg{display:grid;grid-template-columns:1fr 1fr;width:100%}
+.big-seg button{justify-content:center;min-height:42px;font-size:15px}
+#fSide button[data-v=buy][aria-pressed=true]{background:color-mix(in srgb,var(--up) 22%,var(--p2));color:var(--up)}
+#fSide button[data-v=sell][aria-pressed=true]{background:color-mix(in srgb,var(--down) 22%,var(--p2));color:var(--down)}
+#fPlat button[data-v=Binance][aria-pressed=true]{color:var(--bn)}
+#fPlat button[data-v=KuCoin][aria-pressed=true]{color:var(--kc)}
+.preview{background:var(--p2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:14px;color:var(--mut)}
+.preview b{color:var(--ink)}
+.err{color:var(--down);font-size:14px;min-height:0}
+.df{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.hint{font-size:12px;color:var(--dim)}
+#drawer{width:min(640px,calc(100vw - 24px))}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stats div{background:var(--p2);border-radius:12px;padding:10px 12px;font-size:12px;color:var(--mut)}
+.stats b{display:block;font:600 17px "Space Grotesk";color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ladder{position:relative;width:100%}
+.ladder svg{display:block;width:100%;overflow:visible}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(120px);background:var(--ink);color:#0a0d12;border-radius:12px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;font-weight:600;transition:transform .25s;z-index:50;max-width:calc(100vw - 24px)}
+.toast.on{transform:translateX(-50%)}
+.toast button{border:0;background:#0a0d12;color:var(--ink);border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:600}
+.data{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.steps{margin:0;padding-left:22px;display:grid;gap:10px;max-width:760px}
+.steps li{padding-left:4px}
+.steps b{color:var(--ink)}
+.kbd{font:600 13px Inter;background:var(--p3);border:1px solid var(--line);border-radius:6px;padding:1px 6px;white-space:nowrap}
+.connect{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;max-width:760px}
+.connect input{flex:1 1 280px;background:var(--p2);border:1px solid var(--line);border-radius:10px;padding:8px 11px;min-height:40px;font-size:16px}
+.msg{font-size:14px;margin-top:8px}
+.cform{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:10px;align-items:end;max-width:900px}
+.cform label{display:grid;gap:6px;font-size:13px;color:var(--mut)}
+.cform input{background:var(--p2);border:1px solid var(--line);border-radius:10px;padding:8px 11px;min-height:42px;font-size:16px;color:var(--ink);width:100%}
+.howto{margin-top:14px;max-width:900px}.howto summary{cursor:pointer;color:var(--ink);font-weight:600;font-size:14px}
+.howbody{margin-top:10px;color:var(--mut);font-size:14px;line-height:1.55}.howbody h3{color:var(--ink);font-size:15px;margin:14px 0 6px}.howbody ol{margin:0;padding-left:22px;display:grid;gap:4px}.howbody b{color:var(--ink)}.howbody p{margin:0 0 6px}
+.lock{max-width:760px;margin:30px auto}.lockin h2{font-size:24px;margin:10px 0 6px}.lockin .sub{margin:0 0 18px;max-width:620px}
+.lockic{width:52px;height:52px;border-radius:16px;background:var(--p3);display:grid;place-items:center;color:var(--up)}
+.lock .cform{grid-template-columns:minmax(0,1fr)}.lock .cGo{justify-self:start;min-width:140px}
+.linkbtn{background:none;border:0;padding:0;color:var(--ink);text-decoration:underline;cursor:pointer;font:inherit}
+body.locked main>section:not(#lock),body.locked #addBtn,body.locked #platSeg,body.locked #status,body.locked #refreshBtn,body.locked footer{display:none!important}
+@media(max-width:700px){.cform{grid-template-columns:minmax(0,1fr)}.cGo{justify-self:start}}
+.alert{border-radius:12px;padding:10px 12px;font-size:14px;background:color-mix(in srgb,var(--acc) 10%,var(--p2));border:1px solid color-mix(in srgb,var(--acc) 30%,transparent)}
+.alert.warn{background:color-mix(in srgb,var(--warn) 10%,var(--p2));border-color:color-mix(in srgb,var(--warn) 35%,transparent)}
+.alert b{display:block;margin-bottom:2px}
+.alert a{color:var(--ink)}
+.tag.warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.tag.info{background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc)}
+footer{color:var(--dim);font-size:13px;padding:0 0 40px}
+footer a{color:var(--mut)}
+@media(max-width:960px){.hero,.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.top{position:static}.top .wrap{gap:10px}.status span{display:none}.fig{height:230px}.fgrid{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:16px;border-radius:16px}.scroll{margin:0 -16px;padding:0 16px}.prow{grid-template-columns:4em minmax(0,1fr) 6.4em}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="9" fill="#1e2632"/><path d="M7 20l5-6 4 3 7-9" fill="none" stroke="#2fd480" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h1>Crypto Portfolio</h1>
+  </div>
+  <div class="seg" id="platSeg" role="group" aria-label="Exchange filter">
+    <button data-v="All" aria-pressed="true">All</button>
+    <button data-v="Binance" aria-pressed="false"><span class="dot" style="background:var(--bn)"></span>Binance</button>
+    <button data-v="KuCoin" aria-pressed="false"><span class="dot" style="background:var(--kc)"></span>KuCoin</button>
+  </div>
+  <div class="status" id="status"><i class="dot"></i><span id="statusTxt">Loading prices…</span></div>
+  <a class="status" id="syncPill" href="#sheet" hidden style="text-decoration:none"><i class="dot"></i><span id="syncTxt"></span></a>
+  <button class="btn icon" id="refreshBtn" title="Refresh prices" aria-label="Refresh prices"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></button>
+  <button class="btn pri" id="addBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add trade</button>
+</div></header>
+
+<main class="wrap">
+  <section class="card lock" id="lock" hidden></section>
+  <section class="hero">
+    <div class="card">
+      <div class="head" style="margin:0">
+        <div>
+          <div class="lbl" id="valLbl">Portfolio value</div>
+          <div class="big" id="bigVal">$0.00</div>
+          <div class="chips" id="heroChips"></div>
+        </div>
+        <div class="seg" id="rangeSeg" role="group" aria-label="Chart range">
+          <button data-v="7" aria-pressed="true">7D</button>
+          <button data-v="30" aria-pressed="false">30D</button>
+          <button data-v="365" aria-pressed="false">1Y</button>
+        </div>
+      </div>
+      <p class="finding" id="finding"></p>
+      <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Portfolio value over time"></svg><div class="tip" id="tip"></div></div>
+      <div class="legend"><span><i id="lgVal" style="border-color:var(--up)"></i>Value of your holdings</span><span><i style="border-color:var(--mut);border-top-style:dashed"></i>Money still invested (cost basis)</span></div>
+    </div>
+    <div class="card">
+      <div class="head"><div><h2>Allocation</h2><p class="sub" id="allocSub">Share of current value</p></div>
+        <div class="seg" id="allocSeg"><button data-v="val" aria-pressed="true">Value</button><button data-v="cost" aria-pressed="false">Invested</button></div></div>
+      <div class="ring"><svg id="donut" viewBox="0 0 200 200" role="img" aria-label="Allocation ring"></svg></div>
+      <div class="alloc" id="alloc"></div>
+    </div>
+  </section>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="card">
+    <div class="head"><div><h2>Holdings</h2><p class="sub">Tap a coin for its buy history, break-even price and trades</p></div></div>
+    <div class="scroll"><table class="hold" style="min-width:900px">
+      <thead><tr id="holdHead"></tr></thead><tbody id="holdBody"></tbody>
+    </table></div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <div class="head"><div><h2 id="pnlTitle">Profit and loss by coin</h2><p class="sub">Unrealised + realised, in dollars and % of what you put in</p></div></div>
+      <div class="pnl" id="pnl"></div>
+    </div>
+    <div class="card">
+      <div class="head"><div><h2>Exchanges</h2><p class="sub">Where your money sits</p></div></div>
+      <div id="plats"></div>
+      <h2 style="font-size:16px;margin:18px 0 8px">Latest trades</h2>
+      <div class="alloc" id="recent"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="head"><div><h2>Trades</h2><p class="sub" id="ledSub"></p></div><button class="btn sm" id="addBtn2">+ Add trade</button></div>
+    <div class="filters">
+      <input id="q" type="search" placeholder="Search coin or note" aria-label="Search trades">
+      <select id="fCoinF" aria-label="Filter coin"></select>
+      <select id="fSideF" aria-label="Filter side"><option value="">Buys and sells</option><option value="buy">Buys</option><option value="sell">Sells</option></select>
+    </div>
+    <div class="scroll"><table class="led" style="min-width:820px">
+      <thead><tr><th>Date</th><th style="text-align:left">Coin</th><th style="text-align:left">Exchange</th><th style="text-align:left">Side</th><th>Price</th><th>Quantity</th><th>Total</th><th>Fee</th><th style="text-align:left">Note</th><th></th></tr></thead>
+      <tbody id="ledBody"></tbody>
+    </table></div>
+    <div id="ledMore"></div>
+    <div class="ltot" id="ledTot"></div>
+  </section>
+
+  <section class="card" id="sheet">
+    <div class="head"><div><h2>Google Sheet sync</h2><p class="sub" id="syncSub">Every trade you add, edit or delete here is saved to your Google Sheet</p></div>
+      <div class="data" id="syncBtns"></div></div>
+    <div id="syncBody"></div>
+  </section>
+
+  <section class="card">
+    <div class="head"><div><h2>Your data</h2><p class="sub">Trades are saved in this browser automatically. Keep a backup file now and then.</p></div></div>
+    <div class="data">
+      <button class="btn" id="expJson">Download backup</button>
+      <label class="btn" for="impFile">Restore backup</label><input type="file" id="impFile" accept=".json,application/json" hidden>
+      <button class="btn" id="expCsv">Download trades as CSV</button>
+      <button class="btn ghost" id="resetBtn">Clear all trades</button>
+    </div>
+  </section>
+</main>
+<footer class="wrap">Prices: Binance for coins listed there, CoinGecko for the rest and for 24h change and charts. Refreshes every minute. P&amp;L uses the average-cost method per exchange; fees are added to cost on buys and taken from proceeds on sells. Not financial advice.</footer>
+
+<script type="text/plain" id="gasSrc">/** @OnlyCurrentDoc */
+// Crypto Portfolio dashboard <-> Google Sheet sync.
+// Paste into Extensions > Apps Script of your crypto sheet, then Deploy > New deployment > Web app.
+const DASH_TOKEN = '__TOKEN__';           // must match the dashboard; keeps strangers out
+const DASH_TAB = 'Dashboard Trades';
+const DASH_HEAD = ['ID','Date','Coin','Exchange','Side','Price','Quantity','Total','Fee','Note','Updated'];
+const DASH_COIN_TABS = {};               // optional: coin symbol -> tab name, e.g. {BTC: 'MY BTC'}
+const DASH_NAMES = {BTC:'BITCOIN', ETH:'ETHEREUM', BNB:'BNB', SOL:'SOLANA', XRP:'RIPPLE', ADA:'CARDANO', DOGE:'DOGECOIN', TRX:'TRON', AVAX:'AVALANCHE', LINK:'CHAINLINK', DOT:'POLKADOT', MATIC:'POLYGON', POL:'POLYGON', LTC:'LITECOIN', SHIB:'SHIBA INU', ATOM:'COSMOS', NEAR:'NEAR', UNI:'UNISWAP', ONE:'HARMONY'};
+// A trade is also copied into the coin's own tab: the tab named in DASH_COIN_TABS, else a tab named after the symbol (BTC), else its full name (BITCOIN).
+const DASH_ID_COL = 28;                   // column AB of each coin tab holds the dashboard trade ID
+
+function doGet(e) {
+  if (!e || !e.parameter || e.parameter.token !== DASH_TOKEN) return dashOut_({ok: false, error: 'Wrong token'});
+  return dashOut_({ok: true, trades: dashReadTrades_()});
+}
+
+function doPost(e) {
+  let body;
+  try { body = JSON.parse(e.postData.contents); } catch (err) { return dashOut_({ok: false, error: 'Bad request'}); }
+  if (body.token !== DASH_TOKEN) return dashOut_({ok: false, error: 'Wrong token'});
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const done = [];
+    (body.ops || []).forEach(function (op) {
+      if (op.op === 'upsert' && op.trade) { dashUpsert_(op.trade); done.push(op.qid); }
+      else if (op.op === 'delete' && op.id) { dashRemove_(op.id); done.push(op.qid); }
+    });
+    SpreadsheetApp.flush();
+    return dashOut_({ok: true, done: done, trades: dashReadTrades_()});
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function dashOut_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function dashTab_() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(DASH_TAB);
+  if (!sh) {
+    sh = ss.insertSheet(DASH_TAB);
+    sh.getRange(1, 1, 1, DASH_HEAD.length).setValues([DASH_HEAD]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function dashReadTrades_() {
+  const sh = dashTab_(), n = sh.getLastRow() - 1;
+  if (n < 1) return [];
+  const tz = SpreadsheetApp.getActive().getSpreadsheetTimeZone();
+  return sh.getRange(2, 1, n, DASH_HEAD.length).getValues().filter(function (r) { return r[0] !== ''; }).map(function (r) {
+    return {
+      id: String(r[0]),
+      date: r[1] instanceof Date ? Utilities.formatDate(r[1], tz, 'yyyy-MM-dd') : String(r[1]),
+      coin: String(r[2]).toUpperCase(), plat: String(r[3] || 'Binance'),
+      side: String(r[4]).toLowerCase() === 'sell' ? 'sell' : 'buy',
+      price: +r[5] || 0, qty: +r[6] || 0, total: +r[7] || 0, fee: +r[8] || 0, note: String(r[9] || '')
+    };
+  });
+}
+
+function dashFindRow_(sh, col, id) {
+  const n = sh.getLastRow();
+  if (n < 1) return -1;
+  const ids = sh.getRange(1, col, n, 1).getValues();
+  for (let i = 0; i < n; i++) if (String(ids[i][0]) === String(id)) return i + 1;
+  return -1;
+}
+
+function dashUpsert_(t) {
+  const sh = dashTab_();
+  let r = dashFindRow_(sh, 1, t.id);
+  if (r < 2) r = sh.getLastRow() + 1;
+  sh.getRange(r, 1, 1, 2).setNumberFormat('@');
+  sh.getRange(r, 1, 1, DASH_HEAD.length).setValues([[String(t.id), String(t.date), String(t.coin).toUpperCase(), String(t.plat),
+    t.side === 'sell' ? 'sell' : 'buy', +t.price || 0, +t.qty || 0, +t.total || 0, +t.fee || 0, String(t.note || ''), new Date()]]);
+  dashMirror_(t);
+}
+
+function dashRemove_(id) {
+  const sh = dashTab_(), r = dashFindRow_(sh, 1, id);
+  if (r > 1) sh.deleteRow(r);
+  dashUnmirror_(id, null);
+}
+
+// Keep the per-coin tabs (and so the sheet's own Dashboard tab) in step.
+// A sell is written as negative investment and quantity, so the tab's P&L stays right.
+function dashCoinTab_(coin) {
+  const sym = String(coin).toUpperCase(), ss = SpreadsheetApp.getActive();
+  const names = [DASH_COIN_TABS[sym], sym, DASH_NAMES[sym]].filter(function (n) { return n && n !== DASH_TAB; });
+  for (let i = 0; i < names.length; i++) { const sh = ss.getSheetByName(names[i]); if (sh) return sh; }
+  return null;
+}
+
+function dashUnmirror_(id, keepTab) {
+  SpreadsheetApp.getActive().getSheets().forEach(function (sh) {
+    if (sh.getName() === keepTab || sh.getName() === DASH_TAB || sh.getLastColumn() < DASH_ID_COL) return;
+    const r = dashFindRow_(sh, DASH_ID_COL, id);
+    if (r > 2) { sh.getRange(r, 1, 1, 5).clearContent(); sh.getRange(r, DASH_ID_COL).clearContent(); }
+  });
+}
+
+function dashMirror_(t) {
+  const sh = dashCoinTab_(t.coin);
+  dashUnmirror_(t.id, sh ? sh.getName() : null);
+  if (!sh) return;                    // a coin without its own tab lives only in Dashboard Trades
+  let r = dashFindRow_(sh, DASH_ID_COL, t.id);
+  if (r < 3) r = dashFreeRow_(sh);
+  const sell = t.side === 'sell', fee = +t.fee || 0;
+  const inv = sell ? -((+t.total) - fee) : (+t.total) + fee;
+  const qty = sell ? -(+t.qty) : +t.qty;
+  const p = String(t.date).split('-');
+  sh.getRange(r, 1).setNumberFormat('@').setValue(p[1] + '-' + p[2] + '-' + p[0]);
+  sh.getRange(r, 2, 1, 3).setValues([[+t.price, inv, qty]]);
+  const tpl = sh.getRange(3, 5, 98, 1).getFormulasR1C1().map(function (x) { return x[0]; }).filter(String)[0];
+  if (tpl) sh.getRange(r, 5).setFormulaR1C1(tpl);   // copy the tab's own "value" formula
+  sh.getRange(r, DASH_ID_COL).setValue(String(t.id));
+}
+
+function dashFreeRow_(sh) {
+  // rows 3 to 100 are the ones each coin tab's totals add up
+  const a = sh.getRange(3, 1, 98, 1).getValues(), ids = sh.getRange(3, DASH_ID_COL, 98, 1).getValues();
+  for (let i = 0; i < a.length; i++) if (a[i][0] === '' && ids[i][0] === '') return i + 3;
+  return Math.max(sh.getLastRow() + 1, 101);
+}
+</script>
+
+<dialog id="dlg">
+  <form method="dialog" id="tradeForm" novalidate>
+    <div class="dh"><h2 id="dlgTitle">Add trade</h2><button class="btn icon ghost" value="cancel" aria-label="Close">✕</button></div>
+    <div class="db">
+      <div class="seg big-seg" id="fSide"><button type="button" data-v="buy" aria-pressed="true">Buy</button><button type="button" data-v="sell" aria-pressed="false">Sell</button></div>
+      <div class="fld"><label>Exchange</label><div class="seg big-seg" id="fPlat"><button type="button" data-v="Binance" aria-pressed="true"><span class="dot" style="background:var(--bn)"></span>Binance</button><button type="button" data-v="KuCoin" aria-pressed="false"><span class="dot" style="background:var(--kc)"></span>KuCoin</button></div></div>
+      <div class="fgrid">
+        <div class="fld"><label for="fCoin">Coin</label><select id="fCoin"></select></div>
+        <div class="fld"><label for="fDate">Date</label><input id="fDate" type="date"></div>
+      </div>
+      <div class="fgrid" id="newCoin" hidden>
+        <div class="fld"><label for="fSym">Symbol (e.g. ADA)</label><input id="fSym" autocomplete="off" maxlength="12"></div>
+        <div class="fld"><label for="fName">Name (optional)</label><input id="fName" autocomplete="off" maxlength="40"></div>
+      </div>
+      <div class="fgrid">
+        <div class="fld"><label for="fPrice">Price per coin (USDT)</label><input id="fPrice" inputmode="decimal" autocomplete="off"></div>
+        <div class="fld"><label for="fQty">Quantity</label><input id="fQty" inputmode="decimal" autocomplete="off"></div>
+        <div class="fld"><label for="fTotal">Total (USDT)</label><input id="fTotal" inputmode="decimal" autocomplete="off"></div>
+        <div class="fld"><label for="fFee">Fee (USDT, optional)</label><input id="fFee" inputmode="decimal" autocomplete="off" placeholder="0"></div>
+      </div>
+      <p class="hint" style="margin:-6px 0 0">Fill any two of price, quantity and total; the third is worked out for you.</p>
+      <div class="fld"><label for="fNote">Note (optional)</label><input id="fNote" maxlength="120" autocomplete="off"></div>
+      <div class="preview" id="fPrev"></div>
+      <div class="err" id="fErr"></div>
+      <div class="df"><button class="btn ghost" value="cancel">Cancel</button><button class="btn pri" id="fSave" value="default">Save trade</button></div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="drawer">
+  <div class="dh"><div class="asset" id="dwHead"></div><button class="btn icon ghost" id="dwClose" aria-label="Close">✕</button></div>
+  <div class="db" id="dwBody"></div>
+</dialog>
+
+<div class="toast" id="toast"><span id="toastTxt"></span><button id="toastBtn">Undo</button></div>
+
+<script>
+{
+const LS='cryptodash.v1', LSH='cryptodash.hist.v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PAL=['#7ee0ff','#ff9ad5','#b6f36a','#ffb36b','#9fa8ff','#5ef0c4','#ff7f7f','#e2c2ff'];
+// Well-known coins: names, colours and where to get their prices. Any other coin is looked up on CoinGecko.
+const KNOWN=[
+ {sym:'BTC',name:'Bitcoin',cg:'bitcoin',bn:'BTCUSDT',color:'#f7931a'},
+ {sym:'ETH',name:'Ethereum',cg:'ethereum',bn:'ETHUSDT',color:'#7b8cff'},
+ {sym:'BNB',name:'BNB',cg:'binancecoin',bn:'BNBUSDT',color:'#f3ba2f'},
+ {sym:'SOL',name:'Solana',cg:'solana',bn:'SOLUSDT',color:'#19c7d6'},
+ {sym:'XRP',name:'XRP',cg:'ripple',bn:'XRPUSDT',color:'#8aa4c8'},
+ {sym:'ADA',name:'Cardano',cg:'cardano',bn:'ADAUSDT',color:'#3d7bff'},
+ {sym:'DOGE',name:'Dogecoin',cg:'dogecoin',bn:'DOGEUSDT',color:'#c2a633'},
+ {sym:'TRX',name:'TRON',cg:'tron',bn:'TRXUSDT',color:'#ff3b4e'},
+ {sym:'AVAX',name:'Avalanche',cg:'avalanche-2',bn:'AVAXUSDT',color:'#e84142'},
+ {sym:'LINK',name:'Chainlink',cg:'chainlink',bn:'LINKUSDT',color:'#2a5ada'},
+ {sym:'DOT',name:'Polkadot',cg:'polkadot',bn:'DOTUSDT',color:'#e6007a'},
+ {sym:'MATIC',name:'Polygon, now POL',cg:'polygon-ecosystem-token',bn:'POLUSDT',color:'#a26bff'},
+ {sym:'POL',name:'Polygon',cg:'polygon-ecosystem-token',bn:'POLUSDT',color:'#a26bff'},
+ {sym:'LTC',name:'Litecoin',cg:'litecoin',bn:'LTCUSDT',color:'#a6b5c9'},
+ {sym:'SHIB',name:'Shiba Inu',cg:'shiba-inu',bn:'SHIBUSDT',color:'#ffa409'},
+ {sym:'ATOM',name:'Cosmos',cg:'cosmos',bn:'ATOMUSDT',color:'#6f7390'},
+ {sym:'NEAR',name:'NEAR',cg:'near',bn:'NEARUSDT',color:'#5ef0c4'},
+ {sym:'UNI',name:'Uniswap',cg:'uniswap',bn:'UNIUSDT',color:'#ff007a'},
+ {sym:'ONE',name:'Harmony',cg:'harmony',bn:'ONEUSDT',color:'#4f8cff'},
+ {sym:'NAKA',name:'Nakamoto Games',cg:'nakamoto-games',bn:'',color:'#ffd23f'},
+ {sym:'SWASH',name:'Swash',cg:'swash',bn:'',color:'#ff7a45'}];
+// No trades are stored in this file: they come from your Google Sheet (or what you add in this browser).
+const seed=()=>({v:1,coins:[],trades:[],priceAt:null,src:''});
+let st;try{st=JSON.parse(localStorage.getItem(LS))}catch(e){}
+if(!st||!Array.isArray(st.trades))st=seed();
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){}};
+let hist={};try{hist=JSON.parse(localStorage.getItem(LSH))||{}}catch(e){}
+const ui={plat:'All',range:7,alloc:'val',sort:'val',dir:-1,q:'',coin:'',side:'',all:false};
+
+/* ---------- helpers ---------- */
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dts=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1).getTime()};
+const fdate=s=>new Date(dts(s)).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+const num=v=>{const n=parseFloat(String(v??'').replace(/[,$\s]/g,''));return isFinite(n)?n:NaN};
+const dec=a=>a>=1000?2:a>=1?2:a>=.01?4:a>=.0001?6:8;
+const money=(v,d)=>{if(v==null||!isFinite(v))return '—';const a=Math.abs(v);const k=d??dec(a);return (v<0?'−':'')+'$'+a.toLocaleString('en-US',{minimumFractionDigits:Math.min(k,2),maximumFractionDigits:k})};
+const usd=v=>money(v,2);
+const sgn=v=>(v>0?'+':v<0?'−':'')+'$'+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pct=v=>isFinite(v)?(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(Math.abs(v)>=100?0:2)+'%':'—';
+const qty=v=>!isFinite(v)?'—':v.toLocaleString('en-US',{maximumFractionDigits:v>=1000?2:v>=1?4:8});
+const cls=v=>v>0.005?'up':v<-0.005?'down':'';
+const short=v=>{const a=Math.abs(v);return (v<0?'−':'')+'$'+(a>=1e6?(a/1e6).toFixed(1)+'M':a>=1e4?(a/1e3).toFixed(0)+'k':a>=1e3?(a/1e3).toFixed(1)+'k':a>=10?a.toFixed(0):a.toFixed(2))};
+const coinBy=s=>st.coins.find(c=>c.sym===s);
+// What happened to the coins that fell hardest (checked 9 Dec 2026)
+const ALERTS={
+ ONE:{lvl:'warn',tag:'Migrating',title:'Harmony is shutting its blockchain down',text:'After a token-minting exploit in Aug 2026, Harmony announced in Sep 2026 that ONE moves to Ethereum as an ERC-20 token, airdropped to holders. Binance put ONE on its Monitoring Tag list (a delisting warning) on 20 Nov 2026. Check Binance announcements for how ONE balances are migrated.',url:'https://www.binance.com/en/support/announcement',link:'Binance announcements'},
+ SWASH:{lvl:'warn',tag:'Check',title:'SWASH is not on Binance',text:'Binance has never listed SWASH for trading, and KuCoin delisted it in Oct 2025 with deposits and withdrawals now closed. If you hold SWASH, check which exchange or wallet it is actually in.',url:'https://www.kucoin.com/announcement/delistings',link:'KuCoin delistings'},
+ MATIC:{lvl:'info',tag:'Now POL',title:'MATIC became POL',text:'Binance swapped every MATIC balance to POL 1:1 automatically in Sep 2024, so MATIC shows as POL on Binance. Prices here are POL.'},
+ NAKA:{lvl:'info',tag:'',title:'Still trading on KuCoin',text:'NAKA/USDT trades on KuCoin and deposits and withdrawals are open. KuCoin only removed the NAKA/USDC pair (Jul 2026) and NAKA futures (Nov 2025); Bybit dropped NAKA in Jul 2026.'},
+ DOT:{lvl:'info',tag:'',title:'Still trading normally',text:'DOT fell below $1 in 2026 after the Apr 2026 Hyperbridge exploit and a long sell-off, despite a new 2.1B supply cap. Nothing needs doing on Binance.'}};
+const priceOf=c=>c?(c.manual!=null&&isFinite(c.manual)?c.manual:c.price||0):0;
+const icon=(c,sz=30)=>{const st2=`width:${sz}px;height:${sz}px;background:${c.color}`;return c.img?`<span class="cimg" style="${st2}"><img src="${esc(c.img)}" alt="" onerror="this.remove()"></span>`:`<span class="cimg" style="${st2}">${esc(c.sym.slice(0,3))}</span>`};
+const byTime=(a,b)=>dts(a.date)-dts(b.date)||(a.ts||0)-(b.ts||0);
+
+/* ---------- the book: average cost per coin per exchange ---------- */
+function book(plat=ui.plat,until=Infinity){
+  const per={};
+  for(const t of st.trades.filter(t=>(plat==='All'||t.plat===plat)&&dts(t.date)<=until).sort(byTime)){
+    const k=t.coin+'|'+t.plat,q=+t.qty||0,tot=+t.total||0,fee=+t.fee||0;
+    const p=per[k]||(per[k]={coin:t.coin,plat:t.plat,qty:0,cost:0,real:0,inv:0,proc:0,n:0});
+    p.n++;
+    if(t.side==='sell'){const avg=p.qty>0?p.cost/p.qty:0,qq=Math.min(q,p.qty);p.cost-=avg*qq;p.qty-=qq;if(p.qty<1e-12){p.qty=0;p.cost=0}p.real+=(tot-fee)-avg*qq;p.proc+=tot-fee}
+    else{p.qty+=q;p.cost+=tot+fee;p.inv+=tot+fee}
+  }
+  const coins={};
+  for(const p of Object.values(per)){const c=coins[p.coin]||(coins[p.coin]={sym:p.coin,qty:0,cost:0,real:0,inv:0,proc:0,n:0,plats:[]});
+    for(const f of['qty','cost','real','inv','proc','n'])c[f]+=p[f];if(!c.plats.includes(p.plat))c.plats.push(p.plat)}
+  return {per,coins};
+}
+function summary(plat=ui.plat){
+  const {per,coins}=book(plat);
+  const rows=Object.values(coins).map(c=>{const co=coinBy(c.sym)||{sym:c.sym,color:'#888',price:0};const pr=priceOf(co),val=c.qty*pr;
+    return {...c,co,pr,val,upl:val-c.cost,uplp:c.cost>0?(val-c.cost)/c.cost*100:0,avg:c.qty>0?c.cost/c.qty:0,
+      pnl:val-c.cost+c.real,pnlp:c.inv>0?(val-c.cost+c.real)/c.inv*100:0,d24:co.chg24!=null&&co.manual==null?val-val/(1+co.chg24/100):0}});
+  const T={val:0,cost:0,real:0,inv:0,proc:0,d24:0};
+  for(const r of rows)for(const k in T)T[k]+=r[k];
+  T.upl=T.val-T.cost;T.pnl=T.upl+T.real;T.pnlp=T.inv>0?T.pnl/T.inv*100:0;T.d24p=T.val-T.d24>0?T.d24/(T.val-T.d24)*100:0;
+  return {rows,T,per};
+}
+
+/* ---------- prices ---------- */
+let busy=false,cgAt=0;
+async function refresh(force){
+  if(busy)return;busy=true;setStatus('load','Updating prices…');
+  const ids=st.coins.filter(c=>c.cg).map(c=>c.cg);
+  const doCg=force||Date.now()-cgAt>110e3; // CoinGecko's free tier allows only a few calls a minute
+  const cg=(async()=>{if(!ids.length||!doCg)return false;
+    const r=await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&sparkline=true&price_change_percentage=24h,7d&ids='+ids.map(encodeURIComponent).join(','));
+    if(!r.ok)throw new Error('cg '+r.status);const j=await r.json();
+    for(const m of j){const c=st.coins.find(c=>c.cg===m.id);if(!c)continue;
+      if(isFinite(m.current_price))c.price=m.current_price;c.chg24=m.price_change_percentage_24h_in_currency??m.price_change_percentage_24h;c.chg7=m.price_change_percentage_7d_in_currency;
+      if(m.image)c.img=m.image;const sp=(m.sparkline_in_7d?.price||[]).filter(v=>v!=null);if(sp.length>10)c.spark=sp}
+    return true})();
+  const bnP=Promise.allSettled(st.coins.filter(c=>c.bn).map(async c=>{const r=await fetch('https://api.binance.com/api/v3/ticker/24hr?symbol='+encodeURIComponent(c.bn));if(!r.ok)throw 0;const j=await r.json();return {c,p:+j.lastPrice,ch:+j.priceChangePercent}}));
+  const [a,b]=await Promise.allSettled([cg,bnP]);
+  let okCg=a.status==='fulfilled'&&a.value,okBn=0;if(okCg)cgAt=Date.now();
+  if(b.status==='fulfilled')for(const x of b.value)if(x.status==='fulfilled'&&x.value.p>0){x.value.c.price=x.value.p;x.value.c.bnOk=true;if(!okCg||x.value.c.chg24==null)x.value.c.chg24=x.value.ch;okBn++}
+  if(okCg||okBn){st.priceAt=Date.now();st.src=okBn&&(okCg||cgAt)?'Binance + CoinGecko':okBn?'Binance':'CoinGecko';save()}
+  busy=false;setStatus();render();
+}
+function setStatus(mode,txt){
+  const el=$('#status');el.className='status '+(mode||'');
+  if(mode==='load'){$('#statusTxt').textContent=txt;return}
+  const fresh=st.priceAt&&Date.now()-st.priceAt<5*60e3;
+  el.className='status '+(fresh?'live':'off');
+  const tm=st.priceAt?new Date(st.priceAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'';
+  $('#statusTxt').textContent=fresh?`Live · ${st.src} · ${tm}`:st.priceAt?`Offline · prices from ${new Date(st.priceAt).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}`:'Offline · prices from your sheet';
+}
+
+/* ---------- price history for the chart ---------- */
+const histLoading={},histTry={},wait=ms=>new Promise(z=>setTimeout(z,ms));
+async function loadHist(days,force){
+  const key='d'+days,h=hist[key],fresh=h&&Date.now()-h.at<(days>30?6:1)*3600e3;
+  const held=summary('All').rows.reduce((o,r)=>(o[r.sym]=r.val,o),{});
+  const need=st.coins.filter(c=>c.cg&&held[c.sym]!=null&&(!fresh||!h.data[c.sym])).sort((a,b)=>held[b.sym]-held[a.sym]);
+  if(!need.length)return;
+  if(histLoading[key])return histLoading[key];
+  if(!force&&h&&Date.now()-(histTry[key]||0)<5*60e3)return; // don't hammer the free API
+  histTry[key]=Date.now();
+  histLoading[key]=(async()=>{const data=fresh?h.data:{...(h?.data||{})};let got=0;
+    for(const c of need){
+      for(let a=0;a<2;a++){
+        try{const r=await fetch(`https://api.coingecko.com/api/v3/coins/${encodeURIComponent(c.cg)}/market_chart?vs_currency=usd&days=${days}${days>90?'&interval=daily':''}`);
+          if(r.ok){const j=await r.json();data[c.sym]=j.prices.filter(p=>p[1]!=null);got++;
+            if(ui.range===days){hist[key]={at:fresh?h.at:Date.now(),data};const sr=buildSeries();if(sr){series=sr;drawChart()}}break}}catch(e){}
+        await wait(4000);
+      }
+      await wait(1200);
+    }
+    if(got||!h){hist[key]={at:fresh?h.at:Date.now(),data};try{localStorage.setItem(LSH,JSON.stringify(hist))}catch(e){}}
+    delete histLoading[key];})();
+  return histLoading[key];
+}
+const at=(arr,t)=>{let lo=0,hi=arr.length-1;if(!arr.length)return null;if(t<=arr[0][0])return arr[0][1];while(lo<hi){const m=(lo+hi+1)>>1;if(arr[m][0]<=t)lo=m;else hi=m-1}return arr[lo][1]};
+function buildSeries(){
+  const now=Date.now();let src={};
+  if(ui.range===7){for(const c of st.coins)if(c.spark&&c.manual==null){const n=c.spark.length,step=7*864e5/(n-1);src[c.sym]=c.spark.map((p,i)=>[now-(n-1-i)*step,p])}}
+  else src=hist['d'+ui.range]?.data||{};
+  const held=Object.keys(book(ui.plat).coins);
+  if(!held.some(s=>src[s]))return null;
+  const base=held.map(s=>src[s]).filter(Boolean).sort((a,b)=>b.length-a.length)[0];
+  const n=Math.min(base.length,ui.range===365?366:200),t0=now-ui.range*864e5,pts=[];
+  for(let i=0;i<n;i++){const t=t0+(now-t0)*i/(n-1);const bk=book(ui.plat,t).coins;let v=0,inv=0;
+    for(const s in bk){const q=bk[s].qty;inv+=bk[s].cost;if(!q)continue;const co=coinBy(s);let p=src[s]?at(src[s],t):null;if(p==null)p=priceOf(co);v+=q*p}
+    pts.push({t,v,inv})}
+  const T=summary().T;pts[pts.length-1].v=T.val;pts[pts.length-1].inv=T.cost;
+  return pts;
+}
+function ticks(lo,hi,n){const r=hi-lo||1,raw=r/n,mag=10**Math.floor(Math.log10(raw)),st2=[1,2,2.5,5,10].map(x=>x*mag).find(x=>x>=raw)||raw;const out=[];for(let v=Math.ceil(lo/st2)*st2;v<=hi+1e-9;v+=st2)out.push(+v.toFixed(10));return out}
+let series=null,chartMsg='';
+function drawChart(){
+  const s=$('#chart'),W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+  const d=series;if(!d||d.length<2){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" class="ax" style="font-size:14px">${esc(chartMsg||'Price history unavailable offline')}</text>`;return}
+  const m={l:W<520?44:58,r:10,t:12,b:26};const x0=d[0].t,x1=d[d.length-1].t;
+  let lo=Math.min(...d.map(p=>Math.min(p.v,p.inv))),hi=Math.max(...d.map(p=>Math.max(p.v,p.inv)));const pad=(hi-lo)*.12||hi*.05||1;lo=Math.max(0,lo-pad);hi+=pad;
+  const X=t=>m.l+(t-x0)/(x1-x0||1)*(W-m.l-m.r),Y=v=>m.t+(1-(v-lo)/(hi-lo))*(H-m.t-m.b);
+  const last=d[d.length-1],col=last.v>=last.inv?'var(--up)':'var(--down)';$('#lgVal').style.borderColor=col;
+  const line=d.map((p,i)=>(i?'L':'M')+X(p.t).toFixed(1)+','+Y(p.v).toFixed(1)).join('');
+  const invL=d.map((p,i)=>(i?'L':'M')+X(p.t).toFixed(1)+','+Y(p.inv).toFixed(1)).join('');
+  const yt=ticks(lo,hi,W<520?3:4);
+  const nx=W<520?3:5,xt=[...Array(nx)].map((_,i)=>x0+(x1-x0)*i/(nx-1));
+  const fmtX=t=>new Date(t).toLocaleDateString('en-GB',ui.range===365?{month:'short',year:'2-digit'}:{day:'numeric',month:'short'});
+  s.innerHTML=`<defs><linearGradient id="gA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".28"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+   ${yt.map(v=>`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text class="ax" x="${m.l-8}" y="${Y(v)+4}" text-anchor="end">${short(v)}</text>`).join('')}
+   ${xt.map((t,i)=>`<text class="ax" x="${X(t)}" y="${H-6}" text-anchor="${i==0?'start':i==nx-1?'end':'middle'}">${fmtX(t)}</text>`).join('')}
+   <path d="${line}L${X(x1)},${H-m.b}L${X(x0)},${H-m.b}Z" fill="url(#gA)"/>
+   <path d="${invL}" fill="none" stroke="var(--mut)" stroke-width="1.5" stroke-dasharray="5 5"/>
+   <path d="${line}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linejoin="round"/>
+   <circle cx="${X(last.t)}" cy="${Y(last.v)}" r="4.5" fill="${col}" stroke="var(--p1)" stroke-width="2"/>
+   <g id="hov" style="display:none"><line id="hl" y1="${m.t}" y2="${H-m.b}" stroke="var(--dim)"/><circle id="hc" r="5" fill="${col}" stroke="var(--p1)" stroke-width="2"/></g>
+   <rect x="${m.l}" y="0" width="${W-m.l-m.r}" height="${H}" fill="transparent" id="hz"/>`;
+  const tip=$('#tip'),hz=s.querySelector('#hz'),hov=s.querySelector('#hov');
+  const move=e=>{const r=s.getBoundingClientRect(),x=(e.touches?e.touches[0].clientX:e.clientX)-r.left;const t=x0+(x-m.l)/(W-m.l-m.r)*(x1-x0);
+    let i=0,best=Infinity;d.forEach((p,j)=>{const k=Math.abs(p.t-t);if(k<best){best=k;i=j}});const p=d[i],px=X(p.t),py=Y(p.v);
+    hov.style.display='';s.querySelector('#hl').setAttribute('x1',px);s.querySelector('#hl').setAttribute('x2',px);s.querySelector('#hc').setAttribute('cx',px);s.querySelector('#hc').setAttribute('cy',py);
+    const pl=p.v-p.inv;tip.innerHTML=`<div class="mut">${new Date(p.t).toLocaleString('en-GB',{day:'numeric',month:'short',year:ui.range===365?'numeric':undefined,hour:ui.range===365?undefined:'2-digit',minute:ui.range===365?undefined:'2-digit'})}</div><b>${usd(p.v)}</b> <span class="${cls(pl)}">${sgn(pl)}</span><div class="mut">Invested ${usd(p.inv)}</div>`;
+    tip.style.display='block';const tw=tip.offsetWidth;tip.style.left=Math.min(Math.max(px-tw/2,0),W-tw)+'px';tip.style.top=Math.max(py-78,0)+'px'};
+  const out=()=>{hov.style.display='none';tip.style.display='none'};
+  hz.addEventListener('mousemove',move);hz.addEventListener('touchmove',move,{passive:true});hz.addEventListener('mouseleave',out);hz.addEventListener('touchend',out);
+}
+async function updateChart(){
+  if(ui.range!==7&&!hist['d'+ui.range]){series=null;chartMsg='Loading price history…';drawChart();await loadHist(ui.range)}
+  else if(ui.range!==7)loadHist(ui.range).then(()=>{series=buildSeries();drawChart()});
+  series=buildSeries();chartMsg=series?'':ui.range===7?'Price history unavailable offline. Values above use the latest saved prices.':'Price history is busy right now. Press refresh in a minute.';drawChart();
+}
+
+/* ---------- render ---------- */
+function render(){
+  const {rows,T}=summary();
+  // hero
+  $('#valLbl').textContent=ui.plat==='All'?'Portfolio value':ui.plat+' value';
+  $('#bigVal').textContent=usd(T.val);
+  $('#heroChips').innerHTML=`<span class="chip ${cls(T.pnl)}">${sgn(T.pnl)} · ${pct(T.pnlp)} all time</span><span class="chip ${cls(T.d24)}">${sgn(T.d24)} · ${pct(T.d24p)} today</span>`;
+  const open=rows.filter(r=>r.qty>0),win=open.filter(r=>r.upl>0).sort((a,b)=>b.upl-a.upl),best=[...open].sort((a,b)=>b.uplp-a.uplp)[0],worst=[...open].sort((a,b)=>a.uplp-b.uplp)[0];
+  $('#finding').innerHTML=!rows.length?'No trades on this exchange yet. Add one to start tracking.':
+    `You put in <b>${usd(T.inv)}</b>${T.proc>0?` and took out <b>${usd(T.proc)}</b>`:''}; it is worth <b>${usd(T.val)}</b> now. `+
+    (win.length===0?'Every coin is below what you paid.':win.length===1?`<b>${esc(win[0].sym)}</b> is the only coin in profit (${pct(win[0].uplp)}).`:`<b>${win.length} of ${open.length}</b> coins are in profit, led by <b>${esc(best.sym)}</b> (${pct(best.uplp)}).`)+
+    (worst&&worst.uplp<-50&&worst!==best?` <b>${esc(worst.sym)}</b> is the hardest hit at ${pct(worst.uplp)}.`:'');
+  // allocation
+  const aKey=ui.alloc==='val'?'val':'cost',tot=open.reduce((s,r)=>s+r[aKey],0)||1,ar=[...open].sort((a,b)=>b[aKey]-a[aKey]);
+  $('#allocSub').textContent=ui.alloc==='val'?'Share of current value':'Share of money still invested';
+  let acc=0;const C=2*Math.PI*80;
+  $('#donut').innerHTML=`<circle cx="100" cy="100" r="80" fill="none" stroke="var(--p3)" stroke-width="22"/>`+ar.map(r=>{const f=r[aKey]/tot,len=Math.max(f*C-2,0.001),o=acc;acc+=f*C;
+     return `<circle cx="100" cy="100" r="80" fill="none" stroke="${r.co.color}" stroke-width="22" stroke-dasharray="${len} ${C}" stroke-dashoffset="${-o}" transform="rotate(-90 100 100)"><title>${esc(r.sym)} ${(f*100).toFixed(1)}%</title></circle>`}).join('')+
+    `<text x="100" y="96" text-anchor="middle" style="font:700 26px 'Space Grotesk';fill:var(--ink)">${short(tot)}</text><text x="100" y="118" text-anchor="middle" style="font:500 12px Inter;fill:var(--mut)">${open.length} coin${open.length==1?'':'s'} held</text>`;
+  $('#alloc').innerHTML=ar.map(r=>{const f=r[aKey]/tot*100;return `<div class="arow" data-c="${esc(r.sym)}"><span class="dot" style="background:${r.co.color}"></span><span><b>${esc(r.sym)}</b><div class="bar"><i style="width:${Math.max(f,.5)}%;background:${r.co.color}"></i></div></span><span class="pc">${f<1?'<1':f.toFixed(1)}%</span><span class="v">${usd(r[aKey])}</span></div>`}).join('')||'<div class="empty">Nothing held</div>';
+  // kpis
+  const k=(l,v,c,n)=>`<div class="card kpi"><div class="lbl">${l}</div><div class="big2 ${c||''}">${v}</div><div class="note">${n}</div></div>`;
+  $('#kpis').innerHTML=k('Total invested',usd(T.inv),'',`${usd(T.cost)} still in open positions`)+
+    k('Unrealised P&amp;L',sgn(T.upl),cls(T.upl),`${pct(T.cost>0?T.upl/T.cost*100:0)} on coins you still hold`)+
+    k('Realised P&amp;L',sgn(T.real),cls(T.real),T.proc>0?`From ${usd(T.proc)} of sales`:'Locked in when you sell')+
+    k('Last 24 hours',sgn(T.d24),cls(T.d24),`${pct(T.d24p)} across your holdings`);
+  renderHoldings(rows,T);renderPnl(rows);renderPlats();renderLedger();
+  updateChart();
+}
+const COLS=[['sym','Asset'],['pr','Price · 24h'],['spark','7 days'],['qty','Holdings'],['avg','Avg buy'],['cost','Invested'],['val','Value'],['upl','P&L'],['share','Allocation']];
+function renderHoldings(rows,T){
+  $('#holdHead').innerHTML=COLS.map(([k,l])=>`<th class="${k=='spark'?'':'s'}${ui.sort==k?' on':''}" data-k="${k}">${l}${ui.sort==k?(ui.dir<0?' ↓':' ↑'):''}</th>`).join('');
+  const sv=(r,k)=>k=='sym'?r.sym:k=='share'?r.val:k=='upl'?r.uplp:r[k];
+  const rs=[...rows].sort((a,b)=>(b.qty>0)-(a.qty>0)||(typeof sv(a,ui.sort)=='string'?sv(a,ui.sort).localeCompare(sv(b,ui.sort))*-ui.dir:(sv(a,ui.sort)-sv(b,ui.sort))*ui.dir));
+  $('#holdBody').innerHTML=rs.map(r=>{const c=r.co,ch=c.manual==null?c.chg24:null,sh=T.val>0?r.val/T.val*100:0,closed=r.qty<=0;
+    return `<tr data-c="${esc(r.sym)}" class="${closed?'closed':''}"><td><div class="asset">${icon(c)}<div><div class="nm">${esc(r.sym)}${closed?'<span class="tag">Closed</span>':''}${c.manual!=null?'<span class="tag">Manual price</span>':''}${ALERTS[r.sym]?.tag?`<span class="tag ${ALERTS[r.sym].lvl}">${ALERTS[r.sym].tag}</span>`:''}</div><small>${esc(c.name||'')} ${r.plats.map(p=>`<span class="pf ${esc(p)}">${esc(p)}</span>`).join(' ')}</small></div></div></td>
+    <td><span class="two">${money(r.pr)}<small class="${cls(ch)}">${ch==null?'—':pct(ch)}</small></span></td>
+    <td>${sparkSvg(c)}</td>
+    <td><span class="two">${qty(r.qty)}<small>${esc(r.sym)}</small></span></td>
+    <td>${r.qty>0?money(r.avg):'—'}</td><td>${usd(r.cost)}</td><td><b>${usd(r.val)}</b></td>
+    <td><span class="two ${cls(r.upl)}">${sgn(r.upl)}<small class="${cls(r.upl)}">${pct(r.uplp)}</small></span></td>
+    <td><span class="two">${sh<1&&sh>0?'<1':sh.toFixed(1)}%<small><span class="share" style="display:block;width:70px;margin-left:auto;margin-top:5px"><i style="width:${sh}%;background:${c.color}"></i></span></small></span></td></tr>`}).join('')||`<tr><td colspan="9" class="empty">No holdings${ui.plat!=='All'?' on '+esc(ui.plat):''} yet.</td></tr>`;
+}
+function sparkSvg(c){const s=c.spark;if(!s||s.length<3||c.manual!=null)return '<span class="mut">—</span>';const n=48,pts=[...Array(n)].map((_,i)=>s[Math.round(i*(s.length-1)/(n-1))]);
+  const lo=Math.min(...pts),hi=Math.max(...pts),r=hi-lo||1,col=pts[n-1]>=pts[0]?'var(--up)':'var(--down)';
+  return `<svg class="spark" viewBox="0 0 96 30" preserveAspectRatio="none"><polyline fill="none" stroke="${col}" stroke-width="1.6" vector-effect="non-scaling-stroke" points="${pts.map((v,i)=>(i*96/(n-1)).toFixed(1)+','+(27-(v-lo)/r*24).toFixed(1)).join(' ')}"/></svg>`}
+function renderPnl(rows){
+  const rs=[...rows].sort((a,b)=>b.pnl-a.pnl),mx=Math.max(...rs.map(r=>Math.abs(r.pnl)),1);
+  const win=rs.filter(r=>r.pnl>0);
+  $('#pnlTitle').textContent=!rs.length?'Profit and loss by coin':win.length===0?'Every coin is in the red':win.length===1?`Only ${win[0].sym} is in profit`:`${win.length} of ${rs.length} coins in profit`;
+  $('#pnl').innerHTML=rs.map(r=>{const w=Math.abs(r.pnl)/mx*50,pos=r.pnl>=0;return `<div class="prow"><span class="sym">${esc(r.sym)}</span><span class="ptrack"><i style="${pos?'left:50%':'right:50%'};width:${Math.max(w,.4)}%;background:${pos?'var(--up)':'var(--down)'}"></i></span><span class="pv ${cls(r.pnl)}">${sgn(r.pnl)}<small>${pct(r.pnlp)}</small></span></div>`}).join('')||'<div class="empty">No trades yet</div>';
+}
+function renderPlats(){
+  const all=summary('All').T||{val:0};
+  $('#plats').innerHTML=['Binance','KuCoin'].map(p=>{const {rows,T}=summary(p),n=rows.filter(r=>r.qty>0).length,sh=all.val>0?T.val/all.val*100:0;
+    return `<div class="plat" style="${ui.plat===p?'border-color:var(--'+(p=='Binance'?'bn':'kc')+')':''}"><div class="ph"><span class="pf ${p}" style="font-size:14px;padding:4px 10px">${p}</span><b>${usd(T.val)}</b></div>
+    <div class="share"><i style="width:${sh}%;background:var(--${p=='Binance'?'bn':'kc'})"></i></div>
+    <div class="kv"><div>Invested<b>${usd(T.inv)}</b></div><div>P&amp;L<b class="${cls(T.pnl)}">${sgn(T.pnl)}</b></div><div>Coins · share<b>${n} · ${sh.toFixed(0)}%</b></div></div>
+    <div class="mut" style="font-size:13px">${rows.filter(r=>r.qty>0).map(r=>esc(r.sym)).join(', ')||'No coins here yet'}</div></div>`}).join('');
+  $('#recent').innerHTML=st.trades.filter(t=>ui.plat==='All'||t.plat===ui.plat).sort((a,b)=>-byTime(a,b)).slice(0,3).map(t=>{const c=coinBy(t.coin)||{sym:t.coin,color:'#888'};
+    return `<div class="arow" data-c="${esc(t.coin)}" style="grid-template-columns:auto minmax(0,1fr) auto">${icon(c,26)}<span><b>${t.side==='sell'?'Sold':'Bought'} ${esc(t.coin)}</b> <span class="pf ${esc(t.plat)}">${esc(t.plat)}</span><small class="mut" style="display:block;font-size:12px">${fdate(t.date)} · ${qty(+t.qty)} at ${money(+t.price)}</small></span><span class="v ${t.side==='sell'?'down':''}" style="width:auto">${usd(+t.total)}</span></div>`}).join('')||'<div class="mut">No trades yet</div>';
+}
+function renderLedger(){
+  const sel=$('#fCoinF'),syms=[...new Set(st.trades.map(t=>t.coin))].sort();
+  sel.innerHTML='<option value="">All coins</option>'+syms.map(s=>`<option ${ui.coin===s?'selected':''}>${esc(s)}</option>`).join('');
+  const q=ui.q.trim().toLowerCase();
+  const list=st.trades.filter(t=>(ui.plat==='All'||t.plat===ui.plat)&&(!ui.coin||t.coin===ui.coin)&&(!ui.side||t.side===ui.side)&&(!q||(t.coin+' '+(coinBy(t.coin)?.name||'')+' '+(t.note||'')+' '+t.plat).toLowerCase().includes(q))).sort((a,b)=>-byTime(a,b));
+  const shown=ui.all?list:list.slice(0,15);
+  $('#ledBody').innerHTML=shown.map(t=>{const c=coinBy(t.coin)||{sym:t.coin,color:'#888'};return `<tr><td style="text-align:left">${fdate(t.date)}</td><td style="text-align:left"><div class="asset">${icon(c,22)}<b>${esc(t.coin)}</b></div></td><td style="text-align:left"><span class="pf ${esc(t.plat)}">${esc(t.plat)}</span></td><td style="text-align:left"><span class="side ${t.side}">${t.side==='sell'?'Sell':'Buy'}</span></td>
+   <td>${money(+t.price)}</td><td>${qty(+t.qty)}</td><td><b>${usd(+t.total)}</b></td><td class="mut">${+t.fee?usd(+t.fee):'—'}</td><td style="text-align:left;white-space:normal;max-width:220px" class="mut">${esc(t.note||'')}</td>
+   <td><span class="acts"><button data-ed="${esc(t.id)}" aria-label="Edit trade">Edit</button><button data-del="${esc(t.id)}" aria-label="Delete trade">Delete</button></span></td></tr>`}).join('')||'<tr><td colspan="10" class="empty">No trades match.</td></tr>';
+  $('#ledMore').innerHTML=list.length>15?`<button class="btn sm ghost" id="moreBtn" style="margin-top:10px">${ui.all?'Show fewer':'Show all '+list.length+' trades'}</button>`:'';
+  const b=list.filter(t=>t.side!=='sell'),s=list.filter(t=>t.side==='sell');
+  $('#ledSub').textContent=`${list.length} trade${list.length==1?'':'s'}${ui.plat!=='All'?' on '+ui.plat:''}, newest first`;
+  $('#ledTot').innerHTML=`<span>Bought <b>${usd(b.reduce((a,t)=>a+ +t.total+(+t.fee||0),0))}</b> in ${b.length} buys</span><span>Sold <b>${usd(s.reduce((a,t)=>a+ +t.total-(+t.fee||0),0))}</b> in ${s.length} sells</span>`;
+}
+
+/* ---------- coin drawer ---------- */
+function openCoin(sym){
+  const c=coinBy(sym);if(!c)return;const r=summary('All').rows.find(x=>x.sym===sym);if(!r)return;
+  $('#dwHead').innerHTML=`${icon(c,38)}<div><div class="nm" style="font:700 20px 'Space Grotesk'">${esc(c.name||sym)} <span class="mut" style="font-weight:500">${esc(sym)}</span></div><small>${money(r.pr)} <span class="${cls(c.chg24)}">${c.manual==null&&c.chg24!=null?pct(c.chg24)+' 24h':''}</span></small></div>`;
+  const be=r.qty>0&&r.pr>0?(r.avg/r.pr-1)*100:null;
+  const trades=st.trades.filter(t=>t.coin===sym).sort(byTime);
+  $('#dwBody').innerHTML=`<div class="stats"><div>Holdings<b>${qty(r.qty)}</b></div><div>Value<b>${usd(r.val)}</b></div><div>Invested<b>${usd(r.cost)}</b></div>
+    <div>Avg buy price<b>${r.qty>0?money(r.avg):'—'}</b></div><div>P&amp;L<b class="${cls(r.pnl)}">${sgn(r.pnl)}</b></div>
+    <div>To break even<b class="${be>0?'down':'up'}">${be==null?'—':be<=0?'In profit':'+'+(be>=1000?Math.round(be).toLocaleString():be.toFixed(1))+'%'}</b></div></div>
+    ${ALERTS[sym]?`<div class="alert ${ALERTS[sym].lvl}"><b>${ALERTS[sym].title}</b>${ALERTS[sym].text}${ALERTS[sym].url?` <a href="${ALERTS[sym].url}" target="_blank" rel="noopener">${ALERTS[sym].link}</a>`:''}<div class="hint" style="margin-top:4px">Checked 9 Dec 2026</div></div>`:''}
+    <div><h2 style="font-size:16px;margin:4px 0 2px">Every buy against today's price</h2><p class="sub" style="margin:0 0 8px">Dots are your trades (bigger = more money), oldest at the top. Price scale is logarithmic.</p><div class="ladder"><svg id="lad"></svg></div></div>
+    <div class="fld"><label for="manP">Manual price (use if live price is missing or wrong; leave blank for live)</label><div style="display:flex;gap:8px"><input id="manP" inputmode="decimal" value="${c.manual!=null?c.manual:''}" placeholder="Live: ${money(c.price)}" style="flex:1"><button class="btn" id="manSave">Save</button></div></div>
+    <div><h2 style="font-size:16px;margin:4px 0 6px">${trades.length} trade${trades.length==1?'':'s'} · ${r.plats.map(esc).join(', ')}</h2><div class="scroll" style="margin:0;padding:0"><table style="min-width:440px"><thead><tr><th>Date</th><th style="text-align:left">Side</th><th>Price</th><th>Quantity</th><th>Total</th><th>Now worth</th></tr></thead><tbody>${[...trades].reverse().map(t=>{const now=+t.qty*r.pr,g=t.side==='sell'?0:now-+t.total;return `<tr><td style="text-align:left">${fdate(t.date)}</td><td style="text-align:left"><span class="side ${t.side}">${t.side==='sell'?'Sell':'Buy'}</span> <span class="pf ${esc(t.plat)}">${esc(t.plat)}</span></td><td>${money(+t.price)}</td><td>${qty(+t.qty)}</td><td>${usd(+t.total)}</td><td>${t.side==='sell'?'<span class="mut">—</span>':`<span class="two">${usd(now)}<small class="${cls(g)}">${sgn(g)}</small></span>`}</td></tr>`}).join('')}</tbody></table></div></div>
+    <div class="df"><button class="btn pri" id="dwAdd">+ Add ${esc(sym)} trade</button></div>`;
+  $('#drawer').showModal();
+  drawLadder(c,r,trades);
+  $('#manSave').onclick=()=>{const v=num($('#manP').value);c.manual=isFinite(v)&&v>=0&&$('#manP').value.trim()!==''?v:null;save();render();openCoin(sym)};
+  $('#dwAdd').onclick=()=>{$('#drawer').close();openForm(null,sym)};
+}
+function drawLadder(c,r,trades){
+  const s=$('#lad'),W=s.clientWidth||560,rowH=24,m={l:8,r:8,t:46,b:8},H=m.t+m.b+Math.max(trades.length,1)*rowH;s.setAttribute('height',H);s.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const ps=[...trades.map(t=>+t.price),r.pr,r.avg].filter(v=>v>0);if(!ps.length){s.innerHTML='';return}
+  const lo=Math.log10(Math.min(...ps)/1.4),hi=Math.log10(Math.max(...ps)*1.4),X=v=>m.l+(Math.log10(v)-lo)/(hi-lo||1)*(W-m.l-m.r);
+  const mxT=Math.max(...trades.map(t=>+t.total),1);
+  const lab=(x,txt,col,y)=>{const anchor=x<80?'start':x>W-80?'end':'middle';return `<text x="${x}" y="${y}" text-anchor="${anchor}" style="font:600 12px Inter;fill:${col};paint-order:stroke;stroke:var(--p1);stroke-width:4px">${txt}</text>`};
+  const xa=X(r.avg),xp=X(r.pr),close=Math.abs(xa-xp)<110;
+  s.innerHTML=trades.map((t,i)=>`<line x1="${m.l}" x2="${W-m.r}" y1="${m.t+i*rowH+rowH/2}" y2="${m.t+i*rowH+rowH/2}" stroke="var(--line)" stroke-dasharray="2 4"/>`).join('')+
+   (r.qty>0?`<line x1="${xa}" x2="${xa}" y1="${m.t-6}" y2="${H-m.b}" stroke="var(--mut)" stroke-dasharray="4 4"/>`+lab(xa,'Avg '+money(r.avg),'var(--mut)',close?14:28):'')+
+   `<line x1="${xp}" x2="${xp}" y1="${m.t-6}" y2="${H-m.b}" stroke="${c.color}" stroke-width="2"/>`+lab(xp,'Now '+money(r.pr),c.color,28)+
+   trades.map((t,i)=>{const y=m.t+i*rowH+rowH/2,rad=3+Math.sqrt(+t.total/mxT)*7,sell=t.side==='sell',col=sell?'var(--down)':+t.price<=r.pr?'var(--up)':'var(--down)';
+     return `<circle cx="${X(+t.price)}" cy="${y}" r="${rad}" fill="${sell?'none':col}" fill-opacity=".85" stroke="${col}" stroke-width="${sell?2:0}"><title>${esc(fdate(t.date))} · ${sell?'Sold':'Bought'} ${qty(+t.qty)} at ${money(+t.price)} (${usd(+t.total)})</title></circle>`}).join('');
+}
+
+/* ---------- add / edit trade ---------- */
+let editId=null,fSide='buy',fPlat='Binance',lastEdit=[];
+function coinOpts(sel){return [...st.coins,...KNOWN.filter(k=>!coinBy(k.sym))].map(c=>`<option value="${esc(c.sym)}" ${c.sym===sel?'selected':''}>${esc(c.sym)} · ${esc(c.name||'')}</option>`).join('')+'<option value="__new">+ New coin…</option>'}
+function setSeg(id,v){document.querySelectorAll(`#${id} button`).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))}
+function openForm(id,sym){
+  editId=id;const t=id?st.trades.find(x=>x.id===id):null;lastEdit=t?['fQty','fPrice']:['fPrice'];
+  $('#dlgTitle').textContent=t?'Edit trade':'Add trade';$('#fSave').textContent=t?'Save changes':'Save trade';
+  const coin=t?.coin||sym||st.coins[0]?.sym||'BTC';
+  fSide=t?.side||'buy';fPlat=t?.plat||defaultPlat(coin);setSeg('fSide',fSide);setSeg('fPlat',fPlat);
+  $('#fCoin').innerHTML=coinOpts(coin);$('#newCoin').hidden=true;$('#fSym').value='';$('#fName').value='';
+  $('#fDate').value=t?.date||today();
+  const co=coinBy(coin);
+  $('#fPrice').value=t?t.price:co?+priceOf(co).toPrecision(6):'';$('#fQty').value=t?t.qty:'';$('#fTotal').value=t?t.total:'';$('#fFee').value=t&&+t.fee?t.fee:'';$('#fNote').value=t?.note||'';
+  $('#fErr').textContent='';preview();$('#dlg').showModal();setTimeout(()=>(t?$('#fPrice'):$('#fQty')).focus(),30);
+}
+function defaultPlat(sym){const ts=st.trades.filter(t=>t.coin===sym).sort(byTime);return ts.length?ts[ts.length-1].plat:'Binance'}
+function calc(src){
+  lastEdit=[src,...lastEdit.filter(x=>x!==src)].slice(0,2);
+  const p=num($('#fPrice').value),q=num($('#fQty').value),t=num($('#fTotal').value);
+  const target=['fPrice','fQty','fTotal'].find(k=>!lastEdit.includes(k));
+  const fmt=v=>String(+v.toPrecision(10));
+  if(target==='fTotal'&&isFinite(p)&&isFinite(q))$('#fTotal').value=fmt(p*q);
+  if(target==='fQty'&&isFinite(p)&&isFinite(t)&&p>0)$('#fQty').value=fmt(t/p);
+  if(target==='fPrice'&&isFinite(q)&&isFinite(t)&&q>0)$('#fPrice').value=fmt(t/q);
+  preview();
+}
+function curCoin(){return $('#fCoin').value==='__new'?$('#fSym').value.trim().toUpperCase():$('#fCoin').value}
+function preview(){
+  const sym=curCoin(),q=num($('#fQty').value),t=num($('#fTotal').value),fee=num($('#fFee').value)||0,el=$('#fPrev');
+  if(!sym||!isFinite(q)||!isFinite(t)){el.innerHTML='Enter the trade to see how it changes your position.';return}
+  const others=st.trades.filter(x=>x.id!==editId),saved=st.trades;st.trades=others;
+  const p=book(fPlat).per[sym+'|'+fPlat]||{qty:0,cost:0};st.trades=saved;
+  if(fSide==='buy'){const nq=p.qty+q,nc=p.cost+t+fee;el.innerHTML=`After this buy you hold <b>${qty(nq)} ${esc(sym)}</b> on ${fPlat}, average price <b>${money(nc/nq)}</b>${p.qty>0?` (was ${money(p.cost/p.qty)})`:''}.`}
+  else{const avg=p.qty>0?p.cost/p.qty:0,gain=(t-fee)-avg*q;
+    el.innerHTML=q>p.qty+1e-12?`<span class="down">You only hold ${qty(p.qty)} ${esc(sym)} on ${fPlat}.</span>`:`This sale locks in <b class="${cls(gain)}">${sgn(gain)}</b> (bought at ${money(avg)} on average). You keep <b>${qty(p.qty-q)} ${esc(sym)}</b>.`}
+}
+async function resolveCoin(c){
+  try{const r=await fetch('https://api.coingecko.com/api/v3/search?query='+encodeURIComponent(c.sym));if(!r.ok)return;const j=await r.json();
+    const m=(j.coins||[]).filter(x=>x.symbol?.toUpperCase()===c.sym).sort((a,b)=>(a.market_cap_rank||1e9)-(b.market_cap_rank||1e9))[0];
+    if(m){c.cg=m.id;c.img=m.large||m.thumb||'';if(!c.name||c.name===c.sym)c.name=m.name;save();refresh()}}catch(e){}
+}
+function saveForm(e){
+  e.preventDefault();const err=$('#fErr');
+  let sym=$('#fCoin').value,isNew=sym==='__new';
+  if(isNew){sym=$('#fSym').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(!sym)return err.textContent='Enter the new coin’s symbol.'}
+  const p=num($('#fPrice').value),q=num($('#fQty').value),t=num($('#fTotal').value),fee=num($('#fFee').value)||0,d=$('#fDate').value;
+  if(!d)return err.textContent='Pick a date.';
+  if(!(q>0))return err.textContent='Quantity must be more than zero.';
+  if(!(t>0))return err.textContent='Total must be more than zero.';
+  if(fee<0)return err.textContent='Fee can’t be negative.';
+  if(fSide==='sell'){const others=st.trades.filter(x=>x.id!==editId),saved=st.trades;st.trades=others;const h=book(fPlat).per[sym+'|'+fPlat]?.qty||0;st.trades=saved;
+    if(q>h+1e-9)return err.textContent=`You only hold ${qty(h)} ${sym} on ${fPlat}.`}
+  if(!coinBy(sym))addCoin(sym,$('#fName').value.trim()||sym,fPlat,isFinite(p)?p:t/q);
+  const rec={coin:sym,plat:fPlat,side:fSide,date:d,price:isFinite(p)&&p>0?p:t/q,qty:q,total:t,fee,note:$('#fNote').value.trim()};
+  let tr;
+  if(editId){tr=st.trades.find(x=>x.id===editId);Object.assign(tr,rec);toast('Trade updated')}
+  else{tr={id:'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now(),...rec};st.trades.push(tr);toast(`${fSide==='buy'?'Bought':'Sold'} ${qty(q)} ${sym} on ${fPlat}`)}
+  queue({op:'upsert',trade:strip(tr)});
+  save();$('#dlg').close();render();
+}
+/* ---------- toast + undo ---------- */
+let undoFn=null,tTimer;
+function toast(msg,undo){$('#toastTxt').textContent=msg;undoFn=undo||null;$('#toastBtn').hidden=!undo;$('#toast').classList.add('on');clearTimeout(tTimer);tTimer=setTimeout(()=>$('#toast').classList.remove('on'),undo?7000:3000)}
+$('#toastBtn').onclick=()=>{if(undoFn){undoFn();undoFn=null}$('#toast').classList.remove('on')};
+
+/* ---------- data import / export ---------- */
+function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+$('#expJson').onclick=()=>dl(`crypto-portfolio-backup-${today()}.json`,JSON.stringify({app:'crypto-dashboard',v:1,coins:st.coins.map(({spark,...c})=>c),trades:st.trades},null,1),'application/json');
+$('#expCsv').onclick=()=>{const h=['Date','Coin','Exchange','Side','Price','Quantity','Total','Fee','Note'];const q=v=>/[",\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':v;
+  dl(`crypto-trades-${today()}.csv`,[h.join(','),...[...st.trades].sort(byTime).map(t=>[t.date,t.coin,t.plat,t.side,t.price,t.qty,t.total,t.fee||0,t.note||''].map(q).join(','))].join('\n'),'text/csv')};
+$('#impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!Array.isArray(j.trades))throw 0;const prev=JSON.stringify(st),before=st.trades.slice();
+  st.trades=j.trades.filter(t=>t&&t.id&&t.coin&&t.date);if(Array.isArray(j.coins))for(const c of j.coins){if(!c||!c.sym)continue;const o=coinBy(c.sym);if(o)Object.assign(o,c);else st.coins.push({spark:null,...c})}
+  queueDiff(before,st.trades);save();render();refresh();
+  toast(`Restored ${st.trades.length} trades`,()=>{const now=st.trades.slice();st=JSON.parse(prev);queueDiff(now,st.trades);save();render()})}catch(x){toast('That file is not a dashboard backup')}e.target.value=''};
+let resetArm=0;
+const resetLabel=()=>sync.url?'Reload from Google Sheet':'Clear all trades';
+$('#resetBtn').onclick=()=>{const b=$('#resetBtn');
+  if(sync.url){pull().then(()=>toast(sync.err?'Could not reach the sheet':'Reloaded '+st.trades.length+' trades from the sheet'));return}
+  if(Date.now()-resetArm>4000){resetArm=Date.now();b.textContent='Click again to replace all trades';setTimeout(()=>b.textContent=resetLabel(),4000);return}
+  const prev=JSON.stringify(st);st=seed();save();render();refresh();b.textContent=resetLabel();toast('All trades cleared from this browser',()=>{st=JSON.parse(prev);save();render()})};
+
+/* ---------- Google Sheet sync ---------- */
+const LSS='cryptodash.sync.v1',SHEETS_HOME='https://docs.google.com/spreadsheets/';
+const sync={url:'',token:'',pending:[],at:0,err:'',joined:false,off:false,local:false};
+try{Object.assign(sync,JSON.parse(localStorage.getItem(LSS))||{})}catch(e){}
+const saveSync=()=>{try{localStorage.setItem(LSS,JSON.stringify(sync))}catch(e){}};saveSync();
+const strip=t=>({id:String(t.id),date:t.date,coin:t.coin,plat:t.plat,side:t.side==='sell'?'sell':'buy',price:+t.price||0,qty:+t.qty||0,total:+t.total||0,fee:+t.fee||0,note:t.note||''});
+const opId=p=>p.id||p.trade.id;
+let flushing=false,flushT;
+const soon=()=>{clearTimeout(flushT);flushT=setTimeout(flush,250)};
+function addCoin(sym,name,plat,price){const k=KNOWN.find(x=>x.sym===sym);
+  const c={sym,name:k?.name||name||sym,cg:k?.cg||'',bn:k?k.bn:plat==='Binance'?sym+'USDT':'',color:k?.color||PAL[st.coins.length%PAL.length],price:price||0,img:'',chg24:null,spark:null,manual:null};
+  st.coins.push(c);if(!k)resolveCoin(c);return c}
+function queue(op){if(!sync.url)return;sync.pending=sync.pending.filter(p=>opId(p)!==opId(op));op.qid=Date.now().toString(36)+Math.random().toString(36).slice(2,7);sync.pending.push(op);saveSync();renderSync();soon()}
+function queueDiff(a,b){const A=new Map(a.map(t=>[String(t.id),JSON.stringify(strip(t))])),B=new Set(b.map(t=>String(t.id)));
+  for(const t of a)if(!B.has(String(t.id)))queue({op:'delete',id:String(t.id)});
+  for(const t of b)if(A.get(String(t.id))!==JSON.stringify(strip(t)))queue({op:'upsert',trade:strip(t)})}
+const errMsg=e=>/token/i.test(e&&e.message)?'Your key doesn’t match the one in your sheet (did you change it?). Enter the current key below.':navigator.onLine===false?'You are offline. Your changes are kept and will be saved to the sheet when you reconnect.':'Could not reach the sheet. Your changes are kept and will retry automatically.';
+async function call(method,body){
+  const u=sync.url+(method==='GET'?(sync.url.includes('?')?'&':'?')+'token='+encodeURIComponent(sync.token):'');
+  const r=await fetch(u,method==='GET'?{}:{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
+  const j=await r.json();if(!j.ok)throw new Error(j.error||'refused');return j;
+}
+async function flush(){
+  if(!sync.url||flushing)return;if(!sync.pending.length)return pull();
+  flushing=true;renderSync();const ops=sync.pending.slice(0,40);
+  try{const j=await call('POST',{token:sync.token,ops});const done=new Set(j.done||[]);sync.pending=sync.pending.filter(p=>!done.has(p.qid));sync.at=Date.now();sync.err='';applyRemote(j.trades)}
+  catch(e){sync.err=errMsg(e)}
+  flushing=false;saveSync();renderSync();if(sync.pending.length&&!sync.err)soon();
+}
+async function pull(){
+  if(!sync.url||flushing)return;if(sync.pending.length)return flush();
+  flushing=true;renderSync();
+  try{const j=await call('GET');applyRemote(j.trades);sync.at=Date.now();sync.err=''}catch(e){sync.err=errMsg(e)}
+  flushing=false;saveSync();renderSync();
+}
+function applyRemote(list){
+  if(!Array.isArray(list))return;
+  const ts=new Map(st.trades.map(t=>[String(t.id),t.ts]));
+  let trades=list.filter(t=>t&&t.id&&t.coin&&/^\d{4}-\d{2}-\d{2}$/.test(t.date)).map((t,i)=>({...strip(t),ts:ts.get(String(t.id))??i}));
+  for(const p of sync.pending){ // changes the sheet hasn't confirmed yet stay on top
+    if(p.op==='delete')trades=trades.filter(t=>t.id!==p.id);
+    else{const rec={...p.trade,ts:ts.get(p.trade.id)??Date.now()},i=trades.findIndex(t=>t.id===rec.id);if(i<0)trades.push(rec);else trades[i]=rec}}
+  let added=0;for(const t of trades)if(!coinBy(t.coin)){addCoin(t.coin,t.coin,t.plat,t.price);added++}
+  const changed=JSON.stringify(trades.map(strip))!==JSON.stringify(st.trades.map(strip));
+  st.trades=trades;save();if(changed)render();if(added)refresh(true);
+}
+async function join(){ // first contact from this browser: the sheet wins, but trades that only exist here go up
+  if(flushing)return;flushing=true;renderSync();
+  try{const j=await call('GET');
+    const R=new Map(j.trades.map(t=>[String(t.id),JSON.stringify(strip(t))]));flushing=false;
+    for(const t of st.trades)if(R.get(String(t.id))!==JSON.stringify(strip(t)))queue({op:'upsert',trade:strip(t)});
+    applyRemote(j.trades);sync.joined=true;sync.at=Date.now();sync.err='';
+    if(sync.pending.length)toast(`Saving ${sync.pending.length} trade${sync.pending.length==1?'':'s'} from this browser to your sheet`);
+  }catch(e){flushing=false;sync.err=errMsg(e)}
+  saveSync();renderSync();if(sync.pending.length)soon();
+}
+const newKey=()=>{const b=new Uint8Array(18);crypto.getRandomValues(b);return [...b].map(x=>x.toString(36).padStart(2,'0')).join('').slice(0,24)};
+async function connect(box){
+  const url=box.querySelector('.cUrl').value.trim(),key=box.querySelector('.cKey').value.trim(),m=box.querySelector('.msg');
+  if(!/^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[\w-]+\/exec$/.test(url)&&!/^http:\/\/localhost:\d+\/\w*$/.test(url)){m.className='msg down';m.textContent='That isn’t your sheet link. It starts with https://script.google.com/macros/s/ and ends with /exec.';return}
+  if(!key){m.className='msg down';m.textContent='Enter your key too.';return}
+  m.className='msg mut';m.textContent='Connecting…';
+  const old={url:sync.url,token:sync.token};sync.url=url;sync.token=key;
+  try{const j=await call('GET');
+    const R=new Map(j.trades.map(t=>[String(t.id),JSON.stringify(strip(t))]));sync.pending=[];
+    for(const t of st.trades)if(R.get(String(t.id))!==JSON.stringify(strip(t)))queue({op:'upsert',trade:strip(t)}); // trades only in this browser go up
+    applyRemote(j.trades);sync.joined=true;sync.off=false;sync.at=Date.now();sync.err='';saveSync();renderSync();soon();
+    toast(sync.pending.length?`Connected. Saving ${sync.pending.length} trade${sync.pending.length==1?'':'s'} to the sheet`:`Connected · ${st.trades.length} trades loaded from your sheet`);
+  }catch(e){Object.assign(sync,old);saveSync();m.className='msg down';m.textContent=/token/i.test(e.message)?'The link works, but that key is wrong. Copy it again from line 4 of DashboardSync.gs (see “Where do I find these?”).':'Couldn’t reach that link. Check it is copied in full, and that the deployment’s “Who has access” is Anyone.'}
+}
+const gasCode=key=>$('#gasSrc').textContent.trim().replace('__TOKEN__',key);
+async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(x){}ta.remove();return ok}}
+const HOWTO=`<details class="howto"><summary>Where do I find these?</summary><div class="howbody">
+  <p>Both live in your Google Sheet, so you never need anyone’s help to get them.</p>
+  <h3>Your sheet link</h3><ol>
+    <li>Open your crypto Google Sheet.</li>
+    <li>Click <b>Extensions → Apps Script</b>.</li>
+    <li>Click <b>Deploy → Manage deployments</b> (top right).</li>
+    <li>Under <b>Web app</b>, click <b>Copy</b> next to the URL. It starts with <b>https://script.google.com/macros/s/</b> and ends with <b>/exec</b>.</li></ol>
+  <h3>Your key</h3><ol>
+    <li>In the same Apps Script window, click <b>DashboardSync.gs</b> on the left.</li>
+    <li>Line 4 looks like <span class="kbd">const DASH_TOKEN = 'abc123…';</span></li>
+    <li>Copy the text <b>between the quotes</b>. That is your key.</li></ol>
+  <h3>Want a new key?</h3><ol>
+    <li>Change the text between the quotes on line 4 to anything new, long and random, then press <span class="kbd">Ctrl+S</span>.</li>
+    <li>Click <b>Deploy → Manage deployments</b>, then the <b>pencil (Edit)</b> icon.</li>
+    <li>Set <b>Version</b> to <b>New version</b> and click <b>Deploy</b>. Your link stays the same.</li>
+    <li>Enter the new key on each device. The old key stops working.</li></ol>
+  <p class="mut">The same steps are in the “How to unlock the dashboard” tab of your sheet.</p></div></details>`;
+const connForm=(url,btn)=>`<div class="cform"><label>Sheet link (Web app URL)<input class="cUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false" value="${esc(url||'')}"></label>
+  <label>Key<input class="cKey" placeholder="The text between the quotes on line 4" autocomplete="off" spellcheck="false"></label>
+  <button class="btn pri cGo">${btn}</button></div><div class="msg"></div>`;
+const isLocked=()=>!sync.url&&!st.trades.length&&!sync.local;
+function renderLock(){
+  const L=isLocked();document.body.classList.toggle('locked',L);$('#lock').hidden=!L;if(!L||$('#lock').dataset.on)return;$('#lock').dataset.on=1;
+  $('#lock').innerHTML=`<div class="lockin"><div class="lockic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+    <h2>Unlock your dashboard</h2><p class="sub">Your trades live in your own Google Sheet. Enter your sheet link and key once on this device and your portfolio loads straight from the sheet. Nothing is stored on this website.</p>
+    ${connForm('','Unlock')}${HOWTO}
+    <p class="mut" style="font-size:13px;margin:14px 0 0">No sheet? <button class="linkbtn" id="goLocal">Use the dashboard without one</button> (trades stay in this browser only).</p></div>`;
+}
+function renderSync(){
+  renderLock();
+  const pill=$('#syncPill');pill.hidden=!sync.url;
+  const n=sync.pending.length;
+  if(sync.url){pill.className='status '+(flushing?'load':sync.err||n?'off':'live');$('#syncTxt').textContent=flushing?'Saving to sheet…':sync.err?'Sheet not synced':n?`Sheet: ${n} waiting`:'Sheet synced'}
+  $('#resetBtn').textContent=resetLabel();
+  const steps=`<ol class="steps">
+    <li>Click <b>Copy script</b>. It contains a new random key, which is filled into the Key box below. <button class="btn sm" id="copyGas">Copy script</button> <span class="mut" id="copyMsg"></span></li>
+    <li>Open <a href="${SHEETS_HOME}" target="_blank" rel="noopener" style="color:var(--ink)">your crypto Google Sheet</a> and choose <b>Extensions → Apps Script</b>. Add a script file named <b>DashboardSync</b> (the <b>+</b> next to Files), delete the sample code in it, paste, and press <span class="kbd">Ctrl+S</span>.</li>
+    <li>Click <b>Deploy → New deployment</b>. Pick the type <b>Web app</b>, set <b>Execute as: Me</b> and <b>Who has access: Anyone</b>, then click <b>Deploy</b>.</li>
+    <li>Google asks you to authorise it. Choose your account, then <b>Advanced → Go to … (unsafe) → Allow</b>. Google shows that warning for every personal script; this one can only open this sheet, and only accepts requests that carry your key.</li>
+    <li>Copy the <b>Web app URL</b> it shows (it ends in <b>/exec</b>), paste it into Sheet link below and press Connect.</li></ol>`;
+  const setup=`<details class="howto"><summary>Setting up a brand-new sheet?</summary><div class="howbody">${steps}</div></details>`;
+  if(!sync.url){
+    $('#syncSub').textContent='Not connected: trades stay in this browser only. Enter your sheet link and key to save every trade to your Google Sheet.';
+    $('#syncBtns').innerHTML='';
+    if(!$('#syncBody .cform')){$('#syncBody').innerHTML=connForm('','Connect')+HOWTO+setup;$('#syncBody').dataset.mode='form'}
+  }else{
+    $('#syncSub').innerHTML=flushing?'Saving…':sync.err?`<span class="down">${esc(sync.err)}</span>`:n?`${n} change${n==1?'':'s'} waiting to be saved`:`All trades saved to the <b>Dashboard Trades</b> tab and each coin’s own tab${sync.at?' · last synced '+new Date(sync.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''}`;
+    $('#syncBtns').innerHTML=`<button class="btn sm" id="syncNow">Sync now</button><a class="btn sm" href="${SHEETS_HOME}" target="_blank" rel="noopener">Open Google Sheets</a><button class="btn sm ghost" id="syncOff">Disconnect</button>`;
+    const bad=/key/i.test(sync.err);
+    if(bad){if(!$('#syncBody .cform')){$('#syncBody').innerHTML=connForm(sync.url,'Save new key')+HOWTO;$('#syncBody').dataset.mode='form'}}
+    else if($('#syncBody').dataset.mode!=='ok'){$('#syncBody').innerHTML=HOWTO+setup;$('#syncBody').dataset.mode='ok'}
+  }
+}
+document.addEventListener('click',e=>{const b=e.target.closest('.cGo');if(b)connect(b.closest('section'));if(e.target.id==='goLocal'){sync.local=true;saveSync();renderSync();render()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.cUrl,.cKey'))connect(e.target.closest('section'))});
+$('#sheet').addEventListener('click',async e=>{const id=e.target.id;
+  if(id==='copyGas'){const kb=$('#sheet .cKey');if(kb&&!kb.value.trim())kb.value=newKey();const key=kb?kb.value.trim():newKey();const ok=await copyText(gasCode(key));$('#copyMsg').textContent=ok?'Copied':'Copy blocked: select the script below instead';if(!ok){const d=document.createElement('textarea');d.readOnly=true;d.value=gasCode(key);d.style.cssText='width:100%;height:160px;margin-top:8px;background:var(--p2);color:var(--ink);border:1px solid var(--line);border-radius:10px;font:12px monospace';e.target.closest('li').appendChild(d);d.select()}}
+  if(id==='syncNow'){sync.err='';flush()}
+  if(id==='syncOff'){sync.url='';sync.token='';sync.off=true;sync.local=true;sync.pending=[];sync.err='';saveSync();$('#syncBody').innerHTML='';renderSync();toast('Disconnected. Trades now stay in this browser only')}});
+setInterval(()=>{if(!sync.url||document.hidden)return;if(sync.pending.length)flush();else if(Date.now()-sync.at>5*60e3)pull()},60e3);
+window.addEventListener('online',()=>{if(sync.url){sync.err='';flush()}});
+
+/* ---------- events ---------- */
+const segs=(id,fn)=>$('#'+id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setSeg(id,b.dataset.v);fn(b.dataset.v)});
+segs('platSeg',v=>{ui.plat=v;render()});
+segs('rangeSeg',v=>{ui.range=+v;updateChart()});
+segs('allocSeg',v=>{ui.alloc=v;render()});
+segs('fSide',v=>{fSide=v;preview()});
+segs('fPlat',v=>{fPlat=v;preview()});
+$('#addBtn').onclick=()=>openForm();$('#addBtn2').onclick=()=>openForm();
+$('#refreshBtn').onclick=()=>{refresh(true);if(ui.range!==7)loadHist(ui.range,true).then(()=>{series=buildSeries();drawChart()})};
+$('#holdHead').addEventListener('click',e=>{const th=e.target.closest('th.s');if(!th)return;const k=th.dataset.k;if(ui.sort===k)ui.dir*=-1;else{ui.sort=k;ui.dir=k==='sym'?1:-1}render()});
+$('#holdBody').addEventListener('click',e=>{const tr=e.target.closest('tr[data-c]');if(tr)openCoin(tr.dataset.c)});
+$('#recent').addEventListener('click',e=>{const r=e.target.closest('[data-c]');if(r)openCoin(r.dataset.c)});
+$('#alloc').addEventListener('click',e=>{const r=e.target.closest('[data-c]');if(r)openCoin(r.dataset.c)});
+$('#q').addEventListener('input',e=>{ui.q=e.target.value;renderLedger()});
+$('#fCoinF').addEventListener('change',e=>{ui.coin=e.target.value;renderLedger()});
+$('#fSideF').addEventListener('change',e=>{ui.side=e.target.value;renderLedger()});
+$('#ledMore').addEventListener('click',e=>{if(e.target.id==='moreBtn'){ui.all=!ui.all;renderLedger()}});
+$('#ledBody').addEventListener('click',e=>{const ed=e.target.closest('[data-ed]'),del=e.target.closest('[data-del]');
+  if(ed)openForm(ed.dataset.ed);
+  if(del){const i=st.trades.findIndex(t=>t.id===del.dataset.del);if(i<0)return;const [t]=st.trades.splice(i,1);queue({op:'delete',id:t.id});save();render();
+    toast(`Deleted ${t.side} of ${qty(+t.qty)} ${t.coin}`,()=>{st.trades.splice(i,0,t);queue({op:'upsert',trade:strip(t)});save();render()})}});
+$('#fCoin').addEventListener('change',()=>{const v=$('#fCoin').value;$('#newCoin').hidden=v!=='__new';if(v!=='__new'){fPlat=defaultPlat(v);setSeg('fPlat',fPlat);const c=coinBy(v);if(!editId&&c){$('#fPrice').value=+priceOf(c).toPrecision(6);lastEdit=['fPrice'];calc('fPrice')}}else $('#fSym').focus();preview()});
+for(const id of['fPrice','fQty','fTotal'])$('#'+id).addEventListener('input',()=>calc(id));
+for(const id of['fFee','fSym'])$('#'+id).addEventListener('input',preview);
+$('#tradeForm').addEventListener('submit',e=>{if(e.submitter?.value==='cancel')return;saveForm(e)});
+$('#dwClose').onclick=()=>$('#drawer').close();
+for(const d of[$('#dlg'),$('#drawer')])d.addEventListener('click',e=>{if(e.target===d)d.close()});
+document.addEventListener('keydown',e=>{if(e.key==='n'&&!e.ctrlKey&&!e.metaKey&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)&&!document.querySelector('dialog[open]')){e.preventDefault();openForm()}});
+const ro=new ResizeObserver(()=>drawChart());ro.observe($('#fig'));
+window.addEventListener('storage',e=>{if(e.key===LS){try{st=JSON.parse(e.newValue)||st;render()}catch(x){}}});
+setInterval(()=>{if(!document.hidden)refresh()},60e3);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!st.priceAt||Date.now()-st.priceAt>60e3))refresh()});
+setStatus();render();renderSync();refresh();if(sync.url)(sync.joined?pull():join());
+}
+</script>
+</body>
+</html>
